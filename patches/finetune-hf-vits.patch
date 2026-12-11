@@ -1,0 +1,126 @@
+diff --git a/monotonic_align/__init__.py b/monotonic_align/__init__.py
+index 5dd2a43..8b44181 100644
+--- a/monotonic_align/__init__.py
++++ b/monotonic_align/__init__.py
+@@ -1,7 +1,10 @@
+ import numpy as np
+ import torch
+ 
+-from .monotonic_align.core import maximum_path_c
++try:
++    from .monotonic_align.core import maximum_path_c
++except ImportError:  # нет собранного Cython-модуля (Windows без компилятора) — numba-версия
++    from .numba_core import maximum_path_c
+ 
+ 
+ def maximum_path(neg_cent, mask):
+diff --git a/monotonic_align/numba_core.py b/monotonic_align/numba_core.py
+new file mode 100644
+index 0000000..f53b9d1
+--- /dev/null
++++ b/monotonic_align/numba_core.py
+@@ -0,0 +1,26 @@
++"""Numba-версия maximum_path_c из core.pyx (для Windows без компилятора C++). Логика 1:1."""
++import numba
++import numpy as np
++
++
++@numba.njit(cache=True)
++def _maximum_path_each(path, value, t_y, t_x, max_neg_val=-1e9):
++    index = t_x - 1
++    for y in range(t_y):
++        for x in range(max(0, t_x + y - t_y), min(t_x, y + 1)):
++            v_cur = max_neg_val if x == y else value[y - 1, x]
++            if x == 0:
++                v_prev = 0.0 if y == 0 else max_neg_val
++            else:
++                v_prev = value[y - 1, x - 1]
++            value[y, x] += max(v_prev, v_cur)
++    for y in range(t_y - 1, -1, -1):
++        path[y, index] = 1
++        if index != 0 and y != 0 and (index == y or value[y - 1, index] < value[y - 1, index - 1]):
++            index = index - 1
++
++
++@numba.njit(parallel=True, cache=True)
++def maximum_path_c(paths, values, t_ys, t_xs):
++    for i in numba.prange(paths.shape[0]):
++        _maximum_path_each(paths[i], values[i], t_ys[i], t_xs[i])
+diff --git a/run_vits_finetuning.py b/run_vits_finetuning.py
+index 3dacf01..28cdba1 100644
+--- a/run_vits_finetuning.py
++++ b/run_vits_finetuning.py
+@@ -112,6 +112,10 @@ class ModelArguments:
+             )
+         },
+     )
++    freeze_text_encoder_and_duration: bool = field(
++        default=False,
++        metadata={"help": "Freeze the text encoder and duration predictor (adapt voice, keep pronunciation and timing)."},
++    )
+ 
+     override_vocabulary_embeddings: bool = field(
+         default=False,
+@@ -810,6 +814,12 @@ def main():
+     )
+ 
+     
++    if model_args.freeze_text_encoder_and_duration:
++        for module in (model.text_encoder, model.duration_predictor):
++            for p in module.parameters():
++                p.requires_grad = False
++        logger.info("Frozen: text_encoder, duration_predictor")
++
+     with training_args.main_process_first(desc="apply_weight_norm"):
+         # apply weight norms
+         model.decoder.apply_weight_norm()
+@@ -1096,7 +1106,7 @@ def main():
+                     attention_mask=batch["attention_mask"],
+                     labels=batch["labels"],
+                     labels_attention_mask=batch["labels_attention_mask"],
+-                    speaker_id=batch["speaker_id"],
++                    speaker_id=batch.get("speaker_id"),
+                     return_dict=True,
+                     monotonic_alignment_function=maximum_path,
+                 )
+@@ -1285,7 +1295,7 @@ def main():
+                             attention_mask=batch["attention_mask"],
+                             labels=batch["labels"],
+                             labels_attention_mask=batch["labels_attention_mask"],
+-                            speaker_id=batch["speaker_id"],
++                            speaker_id=batch.get("speaker_id"),
+                             return_dict=True,
+                             monotonic_alignment_function=maximum_path,
+                         )
+@@ -1387,7 +1397,7 @@ def main():
+                         attention_mask=batch["attention_mask"],
+                         labels=batch["labels"],
+                         labels_attention_mask=batch["labels_attention_mask"],
+-                        speaker_id=batch["speaker_id"],
++                        speaker_id=batch.get("speaker_id"),
+                         return_dict=True,
+                         monotonic_alignment_function=maximum_path,
+                     )
+diff --git a/utils/plot.py b/utils/plot.py
+index 34412d6..0959ced 100644
+--- a/utils/plot.py
++++ b/utils/plot.py
+@@ -27,8 +27,7 @@ def plot_spectrogram_to_numpy(spectrogram):
+     plt.tight_layout()
+ 
+     fig.canvas.draw()
+-    data = np.frombuffer(fig.canvas.tostring_rgb(), dtype=np.uint8)
+-    data = data.reshape(fig.canvas.get_width_height()[::-1] + (3,))
++    data = np.asarray(fig.canvas.buffer_rgba())[..., :3].copy()  # tostring_rgb удалён в matplotlib >= 3.10
+     plt.close()
+     return data
+ 
+@@ -56,7 +55,6 @@ def plot_alignment_to_numpy(alignment, info=None):
+     plt.tight_layout()
+ 
+     fig.canvas.draw()
+-    data = np.frombuffer(fig.canvas.tostring_rgb(), dtype=np.uint8)
+-    data = data.reshape(fig.canvas.get_width_height()[::-1] + (3,))
++    data = np.asarray(fig.canvas.buffer_rgba())[..., :3].copy()  # tostring_rgb удалён в matplotlib >= 3.10
+     plt.close()
+     return data

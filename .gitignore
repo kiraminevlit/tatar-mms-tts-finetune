@@ -1,0 +1,9 @@
+# данные, модели, кэши
+*.wav
+*.safetensors
+*.pt
+*.bin
+runs/
+exports/
+__pycache__/
+.ipynb_checkpoints/
