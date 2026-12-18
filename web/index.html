@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Татарский синтез речи</title>
+<link rel="icon" href="data:,">
+<style>
+  :root { --bg: #ffffff; --fg: #1f2328; --muted: #59636e; --line: #d1d9e0; --card: #f6f8fa; --accent: #102d69; --accent-fg: #ffffff; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #0d1117; --fg: #e6edf3; --muted: #9198a1; --line: #3d444d; --card: #151b23; --accent: #4c8dff; --accent-fg: #0d1117; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 960px; margin: 0 auto; padding: 24px 16px 48px; }
+  h1 { font-size: 1.6rem; margin: 0 0 4px; }
+  h2 { font-size: 1.2rem; margin: 32px 0 8px; }
+  p { margin: 8px 0; }
+  a { color: var(--accent); }
+  .muted { color: var(--muted); font-size: 0.9rem; }
+  textarea { width: 100%; min-height: 84px; padding: 10px; font: inherit; color: var(--fg); background: var(--card);
+             border: 1px solid var(--line); border-radius: 8px; resize: vertical; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
+  button { font: inherit; padding: 8px 14px; border-radius: 8px; border: 1px solid var(--line); background: var(--card);
+           color: var(--fg); cursor: pointer; }
+  button.primary { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); font-weight: 600; }
+  button:disabled { opacity: 0.6; cursor: wait; }
+  .outs { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; margin-top: 12px; }
+  .out, .ex { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 12px; }
+  .out b, .cell b { display: block; margin-bottom: 6px; font-size: 0.95rem; }
+  audio { width: 100%; }
+  .ex { margin: 12px 0; }
+  .ex .text { font-weight: 600; margin-bottom: 8px; }
+  .cells { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
+  .cell b { font-weight: 500; }
+  #status { min-height: 1.5em; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Сколько речи нужно татарскому голосу?</h1>
+  <p>Синтез татарской речи моделью MMS-TTS (Meta) — исходной и дообученной на 120 минутах записей диктора из корпуса
+    <a href="https://github.com/IS2AI/TatarTTS" target="_blank" rel="noopener">TatarTTS</a>.
+    Модели работают прямо в вашем браузере, на сервер ничего не отправляется.</p>
+  <p class="muted">Модель: <a href="https://huggingface.co/Kiraminev/mms-tts-tat-tatartts-120m" target="_blank" rel="noopener">Kiraminev/mms-tts-tat-tatartts-120m</a> ·
+    код и результаты: <a href="https://github.com/kiraminevlit/tatar-mms-tts-finetune" target="_blank" rel="noopener">GitHub</a></p>
+
+  <h2>Синтез</h2>
+  <textarea id="text" maxlength="300" aria-label="Текст на татарском">Минем әнием татар һәм мин үзем дә Казанда туганмын.</textarea>
+  <div class="row">
+    <button class="primary" id="go">Синтезировать</button>
+    <span class="muted">Примеры:</span>
+    <button class="ex-btn">Сәлам! Мин татарча сөйләшәм.</button>
+    <button class="ex-btn">Бүген һава бик яхшы, көн җылы.</button>
+    <button class="ex-btn">Яңа ел белән котлыйбыз!</button>
+  </div>
+  <div id="status" class="muted">Кириллица, без цифр. При первом запуске загружаются две модели (~80 МБ), потом они берутся из кэша браузера.</div>
+  <div class="outs" id="outs"></div>
+
+  <h2>Примеры с теста</h2>
+  <p class="muted">Фразы из тестовой выборки, которых модели не видели при обучении. CER — доля ошибок распознавания
+    синтезированной речи (ASR MMS-1b-all): чем меньше, тем разборчивее.</p>
+  <div id="examples"></div>
+
+  <p class="muted" style="margin-top:32px">Лицензия моделей — CC-BY-NC 4.0 (как у MMS). Записи диктора — корпус TatarTTS (ISSAI), CC-BY-4.0.
+    Проект НИУ ВШЭ.</p>
+</main>
+
+<script type="module">
+import { AutoTokenizer, VitsModel } from "https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.1.2";
+
+const MODELS = [
+  { id: "Kiraminev/mms-tts-tat-onnx", label: "Исходная MMS" },
+  { id: "Kiraminev/mms-tts-tat-tatartts-120m", label: "Дообученная (120 мин)" },
+];
+const COLUMNS = { real: "Живая речь диктора", baseline_map: "Исходная MMS",
+                  ft_5m_20000: "Дообучение: 5 мин", ft_120m_20000: "Дообучение: 120 мин" };
+const $ = (id) => document.getElementById(id);
+const progress = {};
+let loading = null;
+
+function setStatus(msg) { $("status").textContent = msg; }
+
+function loadModels() {
+  loading ??= Promise.all(MODELS.map(async (m) => {
+    const onProgress = (p) => {
+      if (p.status !== "progress" || !p.total) return;
+      progress[m.id + p.file] = [p.loaded, p.total];
+      const [got, all] = Object.values(progress).reduce(([a, b], [x, y]) => [a + x, b + y], [0, 0]);
+      setStatus(`Загрузка моделей: ${Math.round(got / 1e6)} из ${Math.round(all / 1e6)} МБ…`);
+    };
+    const tokenizer = await AutoTokenizer.from_pretrained(m.id);
+    const model = await VitsModel.from_pretrained(m.id, { dtype: "q8", progress_callback: onProgress });
+    return { ...m, tokenizer, model };
+  }));
+  return loading;
+}
+
+function wavUrl(samples, sampleRate) {
+  const view = new DataView(new ArrayBuffer(44 + samples.length * 2));
+  const str = (o, s) => [...s].forEach((c, i) => view.setUint8(o + i, c.charCodeAt(0)));
+  str(0, "RIFF"); view.setUint32(4, 36 + samples.length * 2, true); str(8, "WAVE"); str(12, "fmt ");
+  view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true);
+  view.setUint32(24, sampleRate, true); view.setUint32(28, sampleRate * 2, true);
+  view.setUint16(32, 2, true); view.setUint16(34, 16, true); str(36, "data"); view.setUint32(40, samples.length * 2, true);
+  samples.forEach((s, i) => view.setInt16(44 + i * 2, Math.max(-1, Math.min(1, s)) * 32767, true));
+  return URL.createObjectURL(new Blob([view], { type: "audio/wav" }));
+}
+
+async function synthesize() {
+  const text = $("text").value.trim();
+  if (!text) { setStatus("Введите текст на татарском."); return; }
+  $("go").disabled = true;
+  try {
+    const models = await loadModels();
+    $("outs").replaceChildren();
+    for (const m of models) {
+      setStatus(`Синтез: ${m.label}…`);
+      const t0 = performance.now();
+      const { waveform } = await m.model(m.tokenizer(text));
+      const box = document.createElement("div"); box.className = "out";
+      const title = document.createElement("b");
+      title.textContent = `${m.label} · ${((performance.now() - t0) / 1000).toFixed(1)} с`;
+      const audio = document.createElement("audio"); audio.controls = true;
+      audio.src = wavUrl(waveform.data, m.model.config.sampling_rate);
+      box.append(title, audio); $("outs").append(box);
+    }
+    setStatus("Готово. Дообученная модель говорит голосом диктора, но иногда путает гласные (о → а, а → ә).");
+  } catch (e) {
+    console.error(e);
+    setStatus("Ошибка: " + e.message);
+  } finally {
+    $("go").disabled = false;
+  }
+}
+
+$("go").addEventListener("click", synthesize);
+document.querySelectorAll(".ex-btn").forEach((b) => b.addEventListener("click", () => { $("text").value = b.textContent; }));
+
+const examples = await (await fetch("examples/examples.json")).json();
+for (const ex of examples) {
+  const box = document.createElement("div"); box.className = "ex";
+  const text = document.createElement("div"); text.className = "text"; text.textContent = ex.text;
+  const cells = document.createElement("div"); cells.className = "cells";
+  for (const [sys, label] of Object.entries(COLUMNS)) {
+    const cell = document.createElement("div"); cell.className = "cell";
+    const title = document.createElement("b"); title.textContent = `${label} · CER ${ex.cer[sys]}%`;
+    const audio = document.createElement("audio"); audio.controls = true; audio.preload = "none";
+    audio.src = `examples/${ex.id}_${sys}.wav`;
+    cell.append(title, audio); cells.append(cell);
+  }
+  box.append(text, cells); $("examples").append(box);
+}
+</script>
+</body>
+</html>

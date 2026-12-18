@@ -1,6 +1,6 @@
 """Ночная серия: обучение → выбор чекпойнта → экспорт → синтез теста → метрики, для нескольких объёмов данных.
 
-Запуск: python scripts/run_series.py 5 15 60 120 300   (или 300:20000 — свой бюджет шагов)
+Запуск: python scripts/run_series.py 5 15 60 120 300   (или 300:20000 — свой бюджет шагов, 120:20000:1234 — и свой seed)
 Настройки берутся из configs/train_30m.json (меняются только выборка и папки). Компьютер не засыпает до конца серии.
 Лог серии: E:/TatarTTS/runs/series.log
 """
@@ -36,13 +36,15 @@ def run(args, cwd=PROJECT, out=None):
 ctypes.windll.kernel32.SetThreadExecutionState(0x80000000 | 0x00000001)
 base = json.loads((PROJECT / "configs/train_30m.json").read_text(encoding="utf-8"))
 try:
-    for arg in sys.argv[1:]:  # "300" или "300:20000" (минуты[:шаги])
-        minutes, _, steps = arg.partition(":")
-        tag = f"{minutes}m" + (f"_{steps}" if steps else "")
+    for arg in sys.argv[1:]:  # "300", "300:20000" или "120:20000:1234" (минуты[:шаги[:seed]])
+        minutes, _, rest = arg.partition(":")
+        steps, _, seed = rest.partition(":")
+        tag = f"{minutes}m" + (f"_{steps}" if steps else "") + (f"_s{seed}" if seed else "")
         name = f"train_{tag}"
         try:
             cfg = dict(base, project_name=f"tatar_tts_{tag}", output_dir=f"E:/TatarTTS/runs/{name}",
-                       dataset_config_name=f"train_{minutes}m", max_steps=int(steps or base["max_steps"]))
+                       dataset_config_name=f"train_{minutes}m", max_steps=int(steps or base["max_steps"]),
+                       seed=int(seed or base["seed"]))
             cfg_path = PROJECT / "configs" / f"{name}.json"
             cfg_path.write_text(json.dumps(cfg, ensure_ascii=False, indent=4), encoding="utf-8")
             say(f"{name}: training started")

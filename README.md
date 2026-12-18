@@ -9,6 +9,9 @@
 Лучшая модель (120 мин × 20 000 шагов) на Hugging Face:
 [Kiraminev/mms-tts-tat-tatartts-120m](https://huggingface.co/Kiraminev/mms-tts-tat-tatartts-120m)
 (model card — [hf/README.md](hf/README.md), сборка — `scripts/prepare_hf_model.py`).
+Демо — синтез прямо в браузере и примеры с теста:
+[huggingface.co/spaces/Kiraminev/tatar-tts-demo](https://huggingface.co/spaces/Kiraminev/tatar-tts-demo)
+(страница — [web/](web/), ONNX — `scripts/export_onnx.py`; версия на Gradio для локального запуска — [space/](space/)).
 
 ## Главная находка: «орфография» MMS для татарского
 
@@ -155,7 +158,7 @@ python scripts/error_analysis.py output/error_analysis real baseline_map ft_5m f
 
 ## Лицензии
 
-- Код проекта — *лицензию выбрать перед публикацией* (например, MIT, как у finetune-hf-vits).
+- Код проекта — MIT (см. [LICENSE](LICENSE)).
 - MMS-TTS — CC-BY-NC 4.0; дообученные модели наследуют эту лицензию (некоммерческое использование).
 - TatarTTS — CC-BY-4.0 (Orel et al., ICAIIC 2024).
 

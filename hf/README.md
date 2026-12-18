@@ -27,6 +27,8 @@ is still slightly below the original MMS (CER 10.6% vs 9.8%). Input text must be
 качество синтеза зависит от объёма данных для дообучения (5 минут → 5 часов).
 
 Код, настройки и все результаты: [github.com/kiraminevlit/tatar-mms-tts-finetune](https://github.com/kiraminevlit/tatar-mms-tts-finetune).
+**Демо** (синтез прямо в браузере, сравнение с исходной MMS, примеры с теста):
+[huggingface.co/spaces/Kiraminev/tatar-tts-demo](https://huggingface.co/spaces/Kiraminev/tatar-tts-demo).
 
 ## Как использовать
 
@@ -50,6 +52,20 @@ torch.manual_seed(0)  # VITS стохастичен: seed делает резу�
 with torch.no_grad():
     wav = model(**tok(text, return_tensors="pt")).waveform[0].numpy()
 sf.write("out.wav", wav, model.config.sampling_rate)  # 16 кГц
+```
+
+### В браузере (transformers.js)
+
+В папке `onnx/` — версия для [transformers.js](https://github.com/huggingface/transformers.js): fp32 и 8-битная
+(`model_quantized.onnx`, 38 МБ). Замена ө/ң/җ/һ встроена в `tokenizer.json`, текст можно подавать как есть.
+CER 8-битной версии на 40 тестовых фразах — 8,8% (PyTorch на тех же фразах — 9,8%), то есть качество не потеряно.
+
+```js
+import { AutoTokenizer, VitsModel } from "@huggingface/transformers";
+const repo = "Kiraminev/mms-tts-tat-tatartts-120m";
+const tokenizer = await AutoTokenizer.from_pretrained(repo);
+const model = await VitsModel.from_pretrained(repo, { dtype: "q8" });
+const { waveform } = await model(tokenizer("Минем әнием татар"));  // Float32Array, 16 кГц
 ```
 
 ## Данные
