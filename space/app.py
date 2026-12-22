@@ -7,12 +7,16 @@ import torch
 from transformers import AutoTokenizer, VitsModel
 
 MODELS = {"Исходная MMS": "facebook/mms-tts-tat",
-          "Дообученная (120 мин TatarTTS)": "Kiraminev/mms-tts-tat-tatartts-120m"}
+          "Дообученная (5 ч TatarTTS)": "Kiraminev/mms-tts-tat-tatartts-300m"}  # настройки синтеза — в её config.json
+# исходной MMS — её собственные настройки синтеза, подобранные на валидации (как в онлайн-демо)
+BASELINE_SETTINGS = {"noise_scale": 0.333, "noise_scale_duration": 0.2, "speaking_rate": 0.8}
 # в словаре MMS нет ө ң җ һ: модель знает их как μ њ ђ ћ (так их пишет распознаватель MMS на живой речи)
 TATAR_TO_MMS = str.maketrans("өңҗһ", "μњђћ")
 MAX_CHARS = 300
 loaded = {name: (AutoTokenizer.from_pretrained(repo), VitsModel.from_pretrained(repo).eval())
           for name, repo in MODELS.items()}
+for key, value in BASELINE_SETTINGS.items():
+    setattr(loaded["Исходная MMS"][1], key, value)
 
 
 def synthesize(text):
@@ -29,15 +33,15 @@ def synthesize(text):
 
 
 EX = Path(__file__).parent / "examples"
-COLUMNS = {"real": "Живая речь диктора", "baseline_map": "Исходная MMS",
-           "ft_5m_20000": "Дообучение: 5 мин", "ft_120m_20000": "Дообучение: 120 мин"}
+COLUMNS = {"real": "Живая речь диктора", "baseline_map_wide": "Исходная MMS",
+           "ft_5m_20000_tuned": "Дообучение: 5 мин", "ft_300m_20000_tuned": "Дообучение: 5 ч"}
 
 with gr.Blocks(title="Татарский синтез речи: MMS-TTS + TatarTTS") as demo:
     gr.Markdown(
         "# Сколько речи нужно татарскому голосу?\n"
         "Модель синтеза речи MMS-TTS (Meta), дообученная на записях диктора из корпуса "
         "[TatarTTS](https://github.com/IS2AI/TatarTTS). "
-        "Модель: [Kiraminev/mms-tts-tat-tatartts-120m](https://huggingface.co/Kiraminev/mms-tts-tat-tatartts-120m), "
+        "Модель: [Kiraminev/mms-tts-tat-tatartts-300m](https://huggingface.co/Kiraminev/mms-tts-tat-tatartts-300m), "
         "код: [GitHub](https://github.com/kiraminevlit/tatar-mms-tts-finetune).")
     with gr.Tab("Синтез"):
         text = gr.Textbox(label="Текст на татарском (кириллица, без цифр)", lines=3,
