@@ -16,6 +16,9 @@ tags:
 
 # MMS-TTS Tatar, дообученная на 120 минутах TatarTTS
 
+> **Есть более разборчивая версия:** [Kiraminev/mms-tts-tat-tatartts-300m](https://huggingface.co/Kiraminev/mms-tts-tat-tatartts-300m)
+> (300 минут, подобранные настройки синтеза: CER 6,6% против 7,6% у исходной MMS с её подобранными настройками).
+
 *English summary: `facebook/mms-tts-tat` fine-tuned for 20,000 steps on 120 minutes (1,361 utterances) of the male
 speaker from TatarTTS. The model speaks with the target speaker's voice (SECS 0.37 → 0.74), but its intelligibility
 is still slightly below the original MMS (CER 10.6% vs 9.8%). Input text must be lowercased and the letters

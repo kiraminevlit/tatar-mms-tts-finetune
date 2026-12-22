@@ -17,7 +17,11 @@ tags:
 Конвертация исходной модели [facebook/mms-tts-tat](https://huggingface.co/facebook/mms-tts-tat) (Meta, MMS-TTS) в ONNX
 для синтеза прямо в браузере через [transformers.js](https://github.com/huggingface/transformers.js). Веса не менялись;
 это baseline для сравнения с дообученной моделью
-[Kiraminev/mms-tts-tat-tatartts-120m](https://huggingface.co/Kiraminev/mms-tts-tat-tatartts-120m).
+[Kiraminev/mms-tts-tat-tatartts-300m](https://huggingface.co/Kiraminev/mms-tts-tat-tatartts-300m).
+
+- **Настройки синтеза подобраны** по CER на валидации (как и для дообученной модели) и вшиты в ONNX и `config.json`:
+  `noise_scale` 0,333, `noise_scale_duration` 0,2, `speaking_rate` 0,8 (исходные: 0,667 / 0,8 / 1,0). CER на тесте
+  проекта: 7,58% вместо 9,77% со стандартными настройками.
 
 - `onnx/model.onnx` — fp32, `onnx/model_quantized.onnx` — 8-битная динамическая квантизация (как у `Xenova/mms-tts-*`).
 - В `tokenizer.json` встроена замена **ө ң җ һ → μ њ ђ ћ**: в словаре MMS-tat нет татарских букв, модель знает их как эти

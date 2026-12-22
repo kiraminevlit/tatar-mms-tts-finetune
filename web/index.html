@@ -39,10 +39,11 @@
 <body>
 <main>
   <h1>Сколько речи нужно татарскому голосу?</h1>
-  <p>Синтез татарской речи моделью MMS-TTS (Meta) — исходной и дообученной на 120 минутах записей диктора из корпуса
+  <p>Синтез татарской речи моделью MMS-TTS (Meta) — исходной и дообученной на 5 часах записей диктора из корпуса
     <a href="https://github.com/IS2AI/TatarTTS" target="_blank" rel="noopener">TatarTTS</a>.
+    У обеих моделей подобраны настройки синтеза (меньше шума, чуть медленнее речь) — так разборчивее.
     Модели работают прямо в вашем браузере, на сервер ничего не отправляется.</p>
-  <p class="muted">Модель: <a href="https://huggingface.co/Kiraminev/mms-tts-tat-tatartts-120m" target="_blank" rel="noopener">Kiraminev/mms-tts-tat-tatartts-120m</a> ·
+  <p class="muted">Модель: <a href="https://huggingface.co/Kiraminev/mms-tts-tat-tatartts-300m" target="_blank" rel="noopener">Kiraminev/mms-tts-tat-tatartts-300m</a> ·
     код и результаты: <a href="https://github.com/kiraminevlit/tatar-mms-tts-finetune" target="_blank" rel="noopener">GitHub</a></p>
 
   <h2>Синтез</h2>
@@ -71,10 +72,10 @@ import { AutoTokenizer, VitsModel } from "https://cdn.jsdelivr.net/npm/@huggingf
 
 const MODELS = [
   { id: "Kiraminev/mms-tts-tat-onnx", label: "Исходная MMS" },
-  { id: "Kiraminev/mms-tts-tat-tatartts-120m", label: "Дообученная (120 мин)" },
+  { id: "Kiraminev/mms-tts-tat-tatartts-300m", label: "Дообученная (5 ч речи)" },
 ];
-const COLUMNS = { real: "Живая речь диктора", baseline_map: "Исходная MMS",
-                  ft_5m_20000: "Дообучение: 5 мин", ft_120m_20000: "Дообучение: 120 мин" };
+const COLUMNS = { real: "Живая речь диктора", baseline_map_wide: "Исходная MMS",
+                  ft_5m_20000_tuned: "Дообучение: 5 мин", ft_300m_20000_tuned: "Дообучение: 5 ч" };
 const $ = (id) => document.getElementById(id);
 const progress = {};
 let loading = null;
@@ -125,7 +126,7 @@ async function synthesize() {
       audio.src = wavUrl(waveform.data, m.model.config.sampling_rate);
       box.append(title, audio); $("outs").append(box);
     }
-    setStatus("Готово. Дообученная модель говорит голосом диктора, но иногда путает гласные (о → а, а → ә).");
+    setStatus("Готово. Дообученная модель говорит голосом диктора и разборчивее исходной, но иногда путает гласные (о → а, а → ә).");
   } catch (e) {
     console.error(e);
     setStatus("Ошибка: " + e.message);

@@ -108,8 +108,9 @@ def summary(prefix, specs):
         hi = [p[2][key][2] - p[2][key][0] for p in points]
         ax.errorbar(xs, mean, yerr=[lo, hi], color=NAVY, linewidth=2, marker="o", markersize=6, capsize=3)
         for name, m in refs.items():
-            ax.axhline(m[key][0], color=GRAY, linewidth=1.2, linestyle="--" if name == "baseline_map" else ":")
-            ax.annotate(labels.get(name, name), (1, m[key][0]), xycoords=("axes fraction", "data"),
+            ax.axhline(m[key][0], color=GRAY, linewidth=1.2, linestyle="--" if name.startswith("baseline") else ":")
+            ax.annotate(labels.get(name, "baseline" if name.startswith("baseline") else name), (1, m[key][0]),
+                        xycoords=("axes fraction", "data"),
                         xytext=(-4, 4), textcoords="offset points", ha="right", color=GRAY, fontsize=10)
         ax.set_xscale("log")
         ax.set_xticks(xs)
